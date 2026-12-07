@@ -1,0 +1,139 @@
+<main class="auth-shell">
+  <section class="auth-card auth-card--wide">
+    <div class="auth-header">
+      <div class="brand-mark">
+        <div class="brand-icon">N</div>
+        <span class="brand-name">Nova<span>Pay</span></span>
+      </div>
+      <h1>Crea tu billetera digital</h1>
+      <p>Activa tu cuenta en soles (S/) al instante con número de cuenta único de 10 dígitos y PIN transaccional.</p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert" style="margin-bottom: 16px;">
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form class="form-stack" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="field">
+        <label for="fullName">Nombre completo</label>
+        <input
+          id="fullName"
+          type="text"
+          class="input-control"
+          [class.is-invalid]="hasError('fullName')"
+          formControlName="fullName"
+          placeholder="Ej. María Fernanda Quispe"
+          autocomplete="name"
+        />
+        @if (hasError('fullName')) {
+          <span class="field-error">Ingresa tu nombre completo (mínimo 3 caracteres).</span>
+        }
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="email">Correo electrónico</label>
+          <input
+            id="email"
+            type="email"
+            class="input-control"
+            [class.is-invalid]="hasError('email')"
+            formControlName="email"
+            placeholder="tu@correo.com"
+            autocomplete="email"
+          />
+          @if (hasError('email')) {
+            <span class="field-error">Ingresa un correo electrónico válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="phone">Celular (9 dígitos)</label>
+          <input
+            id="phone"
+            type="tel"
+            inputmode="numeric"
+            maxlength="9"
+            class="input-control mono"
+            [class.is-invalid]="hasError('phone')"
+            formControlName="phone"
+            (input)="onDigitsInput('phone', 9, $event)"
+            placeholder="987654321"
+            autocomplete="tel"
+          />
+          @if (hasError('phone')) {
+            <span class="field-error">Debe tener exactamente 9 dígitos numéricos.</span>
+          }
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <div class="input-wrap">
+            <input
+              id="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              class="input-control input-control--with-action"
+              [class.is-invalid]="hasError('password')"
+              formControlName="password"
+              placeholder="Mín. 6 caracteres"
+              autocomplete="new-password"
+            />
+            <button
+              type="button"
+              class="input-action-btn"
+              (click)="showPassword.set(!showPassword())"
+            >
+              {{ showPassword() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (hasError('password')) {
+            <span class="field-error">Mínimo 6 caracteres.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="pin">PIN transaccional (4 dígitos)</label>
+          <div class="input-wrap">
+            <input
+              id="pin"
+              [type]="showPin() ? 'text' : 'password'"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control input-control--with-action mono"
+              [class.is-invalid]="hasError('pin')"
+              formControlName="pin"
+              (input)="onDigitsInput('pin', 4, $event)"
+              placeholder="••••"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="input-action-btn"
+              (click)="showPin.set(!showPin())"
+            >
+              {{ showPin() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (hasError('pin')) {
+            <span class="field-error">El PIN debe tener exactamente 4 dígitos.</span>
+          } @else {
+            <span class="field-hint">Lo usarás para autorizar tus transferencias.</span>
+          }
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" [disabled]="loading()">
+        {{ loading() ? 'Creando cuenta...' : 'Crear cuenta NovaPay' }}
+      </button>
+    </form>
+
+    <p class="auth-footer">
+      ¿Ya tienes una cuenta?
+      <a routerLink="/login">Inicia sesión aquí</a>
+    </p>
+  </section>
+</main>

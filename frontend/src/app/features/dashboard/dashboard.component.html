@@ -1,0 +1,884 @@
+<div class="dash-shell">
+  <!-- Top Header -->
+  <header class="dash-topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">
+        <div class="brand-icon">N</div>
+        <span class="brand-name">Nova<span>Pay</span></span>
+      </div>
+      <div class="greeting-block">
+        <span class="greeting-title">Hola, {{ firstName() }}</span>
+        <span class="greeting-sub">Tu billetera digital en soles</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      @if (wallet(); as w) {
+        <div class="account-pill">
+          <span>Cuenta</span>
+          <strong class="mono">{{ w.accountNumber }}</strong>
+          <button
+            type="button"
+            class="copy-mini-btn"
+            [class.copied]="copiedAccount()"
+            (click)="copyText(w.accountNumber, 'account')"
+          >
+            {{ copiedAccount() ? 'Copiado ✓' : 'Copiar' }}
+          </button>
+        </div>
+      }
+      <button type="button" class="btn btn-secondary" (click)="openSecurityModal()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span>Seguridad</span>
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="logout()">
+        Cerrar sesión
+      </button>
+    </div>
+  </header>
+
+  @if (dashboardError()) {
+    <div class="alert alert-error" role="alert" style="margin-bottom: 18px;">
+      <span>{{ dashboardError() }}</span>
+    </div>
+  }
+
+  @if (wallet()?.transfersFrozen) {
+    <div class="alert alert-warning" role="status" style="margin-bottom: 18px;">
+      <span>Envíos salientes congelados. Puedes seguir recibiendo dinero y recargando saldo.</span>
+      <button type="button" class="copy-mini-btn" (click)="openSecurityModal()">Administrar</button>
+    </div>
+  }
+
+  @if (wallet()?.pinLocked) {
+    <div class="alert alert-error" role="status" style="margin-bottom: 18px;">
+      <span>
+        PIN bloqueado temporalmente por 3 intentos fallidos. Tiempo restante aproximado:
+        <strong>{{ formatLockRemaining(wallet()?.remainingLockSeconds) }}</strong>.
+      </span>
+    </div>
+  }
+
+  <!-- Balance + Quick Actions -->
+  <section class="hero-grid">
+    <article class="balance-card">
+      <div>
+        <div class="balance-top">
+          <span class="currency-badge">● PEN · Soles peruanos</span>
+          <button
+            type="button"
+            class="eye-btn"
+            (click)="toggleBalanceVisibility()"
+            [attr.aria-label]="hideBalance() ? 'Mostrar saldo' : 'Ocultar saldo'"
+          >
+            @if (hideBalance()) {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <span>Mostrar</span>
+            } @else {
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <span>Ocultar</span>
+            }
+          </button>
+        </div>
+
+        <span class="balance-label">Saldo Disponible</span>
+        <div class="balance-amount mono">
+          @if (loadingWallet()) {
+            S/ --.--
+          } @else if (hideBalance()) {
+            S/ ••••••
+          } @else {
+            {{ formatSoles(wallet()?.balance) }}
+          }
+        </div>
+      </div>
+
+      @if (wallet(); as w) {
+        <div class="balance-meta">
+          <span>Titular:<strong>{{ w.fullName }}</strong></span>
+          <span>Celular:<strong class="mono">{{ w.phone }}</strong></span>
+        </div>
+      }
+    </article>
+
+    <aside class="actions-card">
+      <h2>Acciones rápidas</h2>
+      <div class="quick-actions-grid">
+        <button type="button" class="quick-action-btn" (click)="openDepositModal()">
+          <span class="qa-icon qa-icon--emerald">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </span>
+          <span>Recargar</span>
+        </button>
+
+        <button type="button" class="quick-action-btn" (click)="openTransferModal()">
+          <span class="qa-icon qa-icon--blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </span>
+          <span>Transferir</span>
+        </button>
+
+        <button type="button" class="quick-action-btn" (click)="openQrModal()">
+          <span class="qa-icon qa-icon--indigo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/>
+            </svg>
+          </span>
+          <span>Mi QR</span>
+        </button>
+      </div>
+
+      <div class="limit-note">
+        <span>Límite por transferencia</span>
+        <strong class="mono">S/ 2,000.00</strong>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Transactions History -->
+  <section class="history-card">
+    <div class="history-header">
+      <h2>Historial de movimientos</h2>
+      <div class="filter-pills" role="tablist" aria-label="Filtrar movimientos">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'ALL'"
+          (click)="loadTransactions('ALL')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'INCOME'"
+          (click)="loadTransactions('INCOME')"
+        >
+          Ingresos
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="activeFilter() === 'EXPENSE'"
+          (click)="loadTransactions('EXPENSE')"
+        >
+          Envíos
+        </button>
+      </div>
+    </div>
+
+    <!-- Real-time search bar -->
+    <div class="history-controls">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </span>
+        <input
+          type="search"
+          class="search-input"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar por nombre, concepto o código..."
+          aria-label="Buscar movimientos por nombre o concepto"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="search-clear-btn"
+            (click)="clearSearch()"
+            aria-label="Limpiar búsqueda"
+          >
+            ✕
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (loadingTransactions()) {
+      <div class="empty-state">
+        <p>Cargando tus movimientos...</p>
+      </div>
+    } @else if (transactions().length === 0) {
+      <div class="empty-state">
+        <strong>Sin movimientos por mostrar</strong>
+        <p>Cuando realices una recarga o transferencia aparecerá aquí al instante.</p>
+      </div>
+    } @else if (filteredTransactions().length === 0) {
+      <div class="empty-state">
+        <strong>Sin coincidencias para "{{ searchQuery() }}"</strong>
+        <p>Prueba con otro nombre, concepto o cambia el filtro seleccionado.</p>
+      </div>
+    } @else {
+      <div class="tx-list">
+        @for (tx of filteredTransactions(); track tx.id) {
+          <button type="button" class="tx-row" (click)="openDetailModal(tx)">
+            <div class="tx-left">
+              <span
+                class="tx-badge"
+                [class.tx-badge--income]="tx.direction === 'INCOME'"
+                [class.tx-badge--expense]="tx.direction === 'EXPENSE'"
+              >
+                @if (tx.direction === 'INCOME') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <polyline points="19 12 12 19 5 12"/>
+                  </svg>
+                } @else {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="5 12 12 5 19 12"/>
+                  </svg>
+                }
+              </span>
+
+              <div class="tx-info">
+                <div class="tx-title">
+                  @if (tx.type === 'DEPOSIT') {
+                    Recarga de saldo
+                  } @else if (tx.direction === 'EXPENSE') {
+                    Envío a {{ tx.counterpartyName }}
+                  } @else {
+                    Recibido de {{ tx.counterpartyName }}
+                  }
+                </div>
+                <div class="tx-meta">
+                  {{ formatDateTime(tx.createdAt) }} · {{ tx.concept }}
+                </div>
+              </div>
+            </div>
+
+            <div class="tx-right">
+              <div
+                class="tx-amount mono"
+                [class.tx-amount--income]="tx.direction === 'INCOME'"
+                [class.tx-amount--expense]="tx.direction === 'EXPENSE'"
+              >
+                {{ tx.direction === 'INCOME' ? '+' : '-' }} {{ formatSoles(tx.amount) }}
+              </div>
+              <div class="tx-code mono">{{ tx.operationCode }}</div>
+            </div>
+          </button>
+        }
+      </div>
+    }
+  </section>
+</div>
+
+<!-- MODAL: RECARGAR -->
+@if (activeModal() === 'deposit') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ depositReceipt() ? 'Comprobante de recarga' : 'Recargar saldo' }}</h3>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (depositReceipt(); as receipt) {
+        <div class="receipt-hero">
+          <div class="receipt-check">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <div class="receipt-status">Recarga completada</div>
+          <div class="receipt-amount mono tx-amount--income">+ {{ formatSoles(receipt.amount) }}</div>
+        </div>
+
+        <div class="receipt-rows">
+          <div class="receipt-row">
+            <span>Código de operación</span>
+            <strong class="mono">{{ receipt.operationCode }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Cuenta destino</span>
+            <strong class="mono">{{ receipt.receiverAccount }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Concepto</span>
+            <strong>{{ receipt.concept }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Fecha y hora</span>
+            <strong>{{ formatDateTime(receipt.createdAt) }}</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="downloadTransactionImage(receipt)">
+            Descargar imagen
+          </button>
+          <button type="button" class="btn btn-primary" (click)="closeModal()">
+            Volver a mi billetera
+          </button>
+        </div>
+      } @else {
+        @if (depositError()) {
+          <div class="alert alert-error" style="margin-bottom: 14px;">{{ depositError() }}</div>
+        }
+
+        <form class="form-stack" [formGroup]="depositForm" (ngSubmit)="submitDeposit()" novalidate>
+          <div class="field">
+            <label>Montos rápidos</label>
+            <div class="chip-row">
+              @for (val of quickAmounts; track val) {
+                <button type="button" class="amount-chip mono" (click)="selectQuickDeposit(val)">
+                  S/ {{ val }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="depositAmount">Monto a recargar</label>
+            <div class="input-wrap">
+              <span class="input-prefix">S/</span>
+              <input
+                id="depositAmount"
+                type="number"
+                step="0.01"
+                min="1"
+                max="10000"
+                class="input-control input-control--with-prefix mono"
+                formControlName="amount"
+                (input)="onDepositAmountChange()"
+                placeholder="0.00"
+              />
+            </div>
+            @if (depositForm.controls.amount.invalid && depositForm.controls.amount.touched) {
+              <span class="field-error">Ingresa un monto válido entre S/ 1.00 y S/ 10,000.00.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="depositConcept">Concepto (opcional)</label>
+            <input
+              id="depositConcept"
+              type="text"
+              maxlength="140"
+              class="input-control"
+              formControlName="concept"
+              placeholder="Ej. Recarga con tarjeta de débito"
+            />
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="depositLoading()">
+              {{ depositLoading() ? 'Recargando...' : 'Confirmar recarga' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+}
+
+<!-- MODAL: TRANSFERIR (2 PASOS + COMPROBANTE) -->
+@if (activeModal() === 'transfer') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>
+          @if (transferStep() === 3) {
+            Comprobante de operación
+          } @else {
+            Transferir soles
+          }
+        </h3>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="stepper">
+        <div class="step-item" [class.active]="transferStep() === 1" [class.done]="transferStep() > 1">
+          <span>1. Destinatario</span>
+        </div>
+        <div class="step-item" [class.active]="transferStep() === 2" [class.done]="transferStep() > 2">
+          <span>2. Monto y PIN</span>
+        </div>
+        <div class="step-item" [class.active]="transferStep() === 3" [class.done]="transferStep() === 3">
+          <span>3. Comprobante</span>
+        </div>
+      </div>
+
+      <!-- PASO 1: CONTACTOS FRECUENTES + BUSCAR Y CONFIRMAR DESTINATARIO -->
+      @if (transferStep() === 1) {
+        @if (wallet()?.transfersFrozen) {
+          <div class="alert alert-warning" style="margin-bottom: 14px;">
+            <span>Tienes los envíos salientes congelados. Desactívalo en Seguridad para poder transferir.</span>
+          </div>
+        }
+
+        @if (recentContacts().length > 0) {
+          <div class="recent-contacts-block">
+            <span class="recent-contacts-label">Contactos frecuentes</span>
+            <div class="recent-contacts-list">
+              @for (contact of recentContacts(); track contact.accountNumber) {
+                <button
+                  type="button"
+                  class="contact-chip"
+                  [class.selected]="foundRecipient()?.accountNumber === contact.accountNumber"
+                  (click)="selectRecentContact(contact)"
+                >
+                  <span class="contact-chip-avatar">{{ getInitials(contact.fullName) }}</span>
+                  <span>{{ getShortName(contact.fullName) }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (lookupError()) {
+          <div class="alert alert-error" style="margin-bottom: 14px;">{{ lookupError() }}</div>
+        }
+
+        <form class="form-stack" [formGroup]="lookupForm" (ngSubmit)="searchRecipient()" novalidate>
+          <div class="field">
+            <label for="recipientIdentifier">Celular (9 dígitos) o N° de cuenta (10 dígitos)</label>
+            <input
+              id="recipientIdentifier"
+              type="tel"
+              inputmode="numeric"
+              maxlength="10"
+              class="input-control mono"
+              formControlName="identifier"
+              (input)="onIdentifierDigits($event)"
+              placeholder="Ej. 987654321 o 1900123456"
+            />
+            @if (lookupForm.controls.identifier.invalid && lookupForm.controls.identifier.touched) {
+              <span class="field-error">Ingresa un celular de 9 dígitos o una cuenta de 10 dígitos.</span>
+            }
+          </div>
+
+          <button type="submit" class="btn btn-secondary btn-block" [disabled]="lookupLoading()">
+            {{ lookupLoading() ? 'Buscando destinatario...' : 'Buscar destinatario' }}
+          </button>
+        </form>
+
+        @if (foundRecipient(); as recipient) {
+          <div class="form-stack" style="margin-top: 16px;">
+            <div class="recipient-card">
+              <div class="recipient-avatar">{{ getInitials(recipient.fullName) }}</div>
+              <div class="recipient-details">
+                <div class="recipient-name">{{ recipient.fullName }}</div>
+                <div class="recipient-sub mono">
+                  Cuenta: {{ recipient.accountNumber }} · Cel: {{ recipient.phone }}
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" (click)="proceedToTransferStep2()">
+              Confirmar destinatario y continuar
+            </button>
+          </div>
+        }
+      }
+
+      <!-- PASO 2: MONTO, CONCEPTO Y PIN -->
+      @if (transferStep() === 2 && foundRecipient(); as recipient) {
+        <div class="recipient-card" style="margin-bottom: 16px;">
+          <div class="recipient-avatar">{{ getInitials(recipient.fullName) }}</div>
+          <div class="recipient-details">
+            <div class="recipient-name">{{ recipient.fullName }}</div>
+            <div class="recipient-sub mono">
+              Cuenta: {{ recipient.accountNumber }} · Cel: {{ recipient.phone }}
+            </div>
+          </div>
+        </div>
+
+        @if (transferError()) {
+          <div class="alert alert-error" style="margin-bottom: 14px;">{{ transferError() }}</div>
+        }
+
+        <form class="form-stack" [formGroup]="transferForm" (ngSubmit)="submitTransfer()" novalidate>
+          <div class="field">
+            <label for="transferAmount">Monto a transferir (Máx. S/ 2,000.00)</label>
+            <div class="input-wrap">
+              <span class="input-prefix">S/</span>
+              <input
+                id="transferAmount"
+                type="number"
+                step="0.01"
+                min="0.10"
+                max="2000"
+                class="input-control input-control--with-prefix mono"
+                formControlName="amount"
+                (input)="onTransferAmountChange()"
+                placeholder="0.00"
+              />
+            </div>
+            <span class="field-hint">
+              Saldo disponible: <strong class="mono">{{ formatSoles(wallet()?.balance) }}</strong>
+            </span>
+            @if (transferForm.controls.amount.invalid && transferForm.controls.amount.touched) {
+              <span class="field-error">Ingresa un monto válido entre S/ 0.10 y S/ 2,000.00.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="transferConcept">Concepto (opcional)</label>
+            <input
+              id="transferConcept"
+              type="text"
+              maxlength="140"
+              class="input-control"
+              formControlName="concept"
+              placeholder="Ej. Almuerzo, pago de alquiler..."
+            />
+          </div>
+
+          <div class="field">
+            <label for="transferPin">PIN transaccional (4 dígitos)</label>
+            <div class="input-wrap">
+              <input
+                id="transferPin"
+                [type]="showTransferPin() ? 'text' : 'password'"
+                inputmode="numeric"
+                maxlength="4"
+                class="input-control input-control--with-action mono"
+                formControlName="pin"
+                (input)="onPinDigits($event)"
+                placeholder="••••"
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                class="input-action-btn"
+                (click)="showTransferPin.set(!showTransferPin())"
+              >
+                {{ showTransferPin() ? 'Ocultar' : 'Ver' }}
+              </button>
+            </div>
+            @if (transferForm.controls.pin.invalid && transferForm.controls.pin.touched) {
+              <span class="field-error">Ingresa tu PIN transaccional de 4 dígitos.</span>
+            }
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" (click)="backToTransferStep1()">Atrás</button>
+            <button type="submit" class="btn btn-primary" [disabled]="transferLoading()">
+              {{ transferLoading() ? 'Transfiriendo...' : 'Enviar dinero' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      <!-- PASO 3: COMPROBANTE DE OPERACIÓN -->
+      @if (transferStep() === 3 && transferReceipt(); as receipt) {
+        <div class="receipt-hero">
+          <div class="receipt-check">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <div class="receipt-status">¡Transferencia exitosa!</div>
+          <div class="receipt-amount mono">{{ formatSoles(receipt.amount) }}</div>
+        </div>
+
+        <div class="receipt-rows">
+          <div class="receipt-row">
+            <span>Código de operación</span>
+            <strong class="mono">{{ receipt.operationCode }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Destinatario</span>
+            <strong>{{ receipt.receiverName }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Cuenta destino</span>
+            <strong class="mono">{{ receipt.receiverAccount }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Concepto</span>
+            <strong>{{ receipt.concept }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Fecha y hora</span>
+            <strong>{{ formatDateTime(receipt.createdAt) }}</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="downloadTransactionImage(receipt)">
+            Descargar imagen
+          </button>
+          <button type="button" class="btn btn-primary" (click)="closeModal()">
+            Finalizar
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- MODAL: MI QR -->
+@if (activeModal() === 'qr') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Mi QR NovaPay</h3>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (qrError()) {
+        <div class="alert alert-error">{{ qrError() }}</div>
+      } @else if (wallet(); as w) {
+        @if (qrDataUrl(); as qr) {
+          <div class="qr-stage">
+            <img [src]="qr" alt="Código QR de mi billetera NovaPay" />
+          </div>
+        }
+
+        <div class="receipt-rows">
+          <div class="receipt-row">
+            <span>Titular</span>
+            <strong>{{ w.fullName }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>N° de cuenta</span>
+            <strong class="mono">{{ w.accountNumber }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Celular</span>
+            <strong class="mono">{{ w.phone }}</strong>
+          </div>
+          <div class="receipt-row">
+            <span>Moneda</span>
+            <strong>Soles peruanos (S/ · PEN)</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="copyText(w.accountNumber, 'account')"
+          >
+            {{ copiedAccount() ? 'Cuenta copiada ✓' : 'Copiar cuenta' }}
+          </button>
+          <button type="button" class="btn btn-primary" (click)="downloadQr()" [disabled]="!qrDataUrl()">
+            Descargar QR
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- MODAL: SEGURIDAD Y PERFIL -->
+@if (activeModal() === 'security') {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Configuración y Seguridad</h3>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (securityMessage()) {
+        <div class="alert alert-success" role="status" style="margin-bottom: 14px;">
+          <span>{{ securityMessage() }}</span>
+        </div>
+      }
+
+      @if (securityError()) {
+        <div class="alert alert-error" role="alert" style="margin-bottom: 14px;">
+          <span>{{ securityError() }}</span>
+        </div>
+      }
+
+      @if (wallet()?.pinLocked) {
+        <div class="alert alert-warning" style="margin-bottom: 14px;">
+          <span>
+            PIN bloqueado por 3 intentos fallidos. Tiempo restante:
+            <strong>{{ formatLockRemaining(wallet()?.remainingLockSeconds) }}</strong>.
+          </span>
+        </div>
+      }
+
+      <div class="security-card">
+        <div class="security-toggle-row">
+          <div>
+            <div class="security-toggle-title">Congelar envíos salientes</div>
+            <div class="security-toggle-desc">
+              {{
+                wallet()?.transfersFrozen
+                  ? 'Activado: las transferencias salientes están bloqueadas temporalmente.'
+                  : 'Desactivado: puedes enviar dinero normalmente con tu PIN.'
+              }}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            class="switch-btn"
+            [class.is-on]="wallet()?.transfersFrozen"
+            [attr.aria-checked]="wallet()?.transfersFrozen ?? false"
+            [disabled]="freezeLoading()"
+            (click)="toggleFreezeTransfers()"
+            aria-label="Congelar envíos salientes"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="security-divider"></div>
+
+      <h4 class="security-section-title">Cambiar PIN transaccional</h4>
+      <form class="form-stack" [formGroup]="changePinForm" (ngSubmit)="submitChangePin()" novalidate>
+        <div class="field">
+          <label for="currentPin">PIN actual (4 dígitos)</label>
+          <div class="input-wrap">
+            <input
+              id="currentPin"
+              [type]="showSecurityPins() ? 'text' : 'password'"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control input-control--with-action mono"
+              formControlName="currentPin"
+              (input)="onSecurityPinDigits('currentPin', $event)"
+              placeholder="••••"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="input-action-btn"
+              (click)="showSecurityPins.set(!showSecurityPins())"
+            >
+              {{ showSecurityPins() ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+          @if (changePinForm.controls.currentPin.invalid && changePinForm.controls.currentPin.touched) {
+            <span class="field-error">Ingresa tu PIN actual de 4 dígitos.</span>
+          }
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="newPin">Nuevo PIN</label>
+            <input
+              id="newPin"
+              [type]="showSecurityPins() ? 'text' : 'password'"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control mono"
+              formControlName="newPin"
+              (input)="onSecurityPinDigits('newPin', $event)"
+              placeholder="••••"
+              autocomplete="off"
+            />
+            @if (changePinForm.controls.newPin.invalid && changePinForm.controls.newPin.touched) {
+              <span class="field-error">Debe tener 4 dígitos.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="confirmPin">Confirmar PIN</label>
+            <input
+              id="confirmPin"
+              [type]="showSecurityPins() ? 'text' : 'password'"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control mono"
+              formControlName="confirmPin"
+              (input)="onSecurityPinDigits('confirmPin', $event)"
+              placeholder="••••"
+              autocomplete="off"
+            />
+            @if (changePinForm.controls.confirmPin.invalid && changePinForm.controls.confirmPin.touched) {
+              <span class="field-error">Confirma tu nuevo PIN.</span>
+            }
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeModal()">Cerrar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="changePinLoading()">
+            {{ changePinLoading() ? 'Guardando...' : 'Actualizar PIN' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- MODAL: DETALLE DE MOVIMIENTO -->
+@if (activeModal() === 'detail' && selectedTransaction(); as tx) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Detalle del movimiento</h3>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="receipt-hero">
+        <div class="receipt-status">
+          {{ tx.type === 'DEPOSIT' ? 'Recarga acreditada' : (tx.direction === 'INCOME' ? 'Transferencia recibida' : 'Transferencia enviada') }}
+        </div>
+        <div
+          class="receipt-amount mono"
+          [class.tx-amount--income]="tx.direction === 'INCOME'"
+          [class.tx-amount--expense]="tx.direction === 'EXPENSE'"
+        >
+          {{ tx.direction === 'INCOME' ? '+' : '-' }} {{ formatSoles(tx.amount) }}
+        </div>
+      </div>
+
+      <div class="receipt-rows">
+        <div class="receipt-row">
+          <span>Código único</span>
+          <strong class="mono">{{ tx.operationCode }}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Estado</span>
+          <strong>{{ tx.status === 'COMPLETED' ? 'Completada' : 'Fallida' }}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Origen</span>
+          <strong>{{ tx.senderName }} ({{ tx.senderAccount }})</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Destino</span>
+          <strong>{{ tx.receiverName }} ({{ tx.receiverAccount }})</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Concepto</span>
+          <strong>{{ tx.concept }}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Fecha y hora</span>
+          <strong>{{ formatDateTime(tx.createdAt) }}</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" (click)="copyText(tx.operationCode, 'code')">
+          {{ copiedCode() ? 'Código copiado ✓' : 'Copiar código' }}
+        </button>
+        <button type="button" class="btn btn-primary" (click)="downloadTransactionImage(tx)">
+          Descargar imagen
+        </button>
+      </div>
+    </div>
+  </div>
+}
